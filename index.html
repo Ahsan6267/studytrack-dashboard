@@ -397,13 +397,36 @@
               </div>
 
               <div class="timer-modes" role="tablist" aria-label="Timer mode">
-                <button type="button" class="mode-tab is-active" data-timer-mode="focus" role="tab" aria-selected="true">
+                <button id="timer-tab-focus" type="button" class="mode-tab is-active" data-timer-mode="focus" role="tab" aria-selected="true">
                   Focus &middot; 25m
                 </button>
-                <button type="button" class="mode-tab" data-timer-mode="break" role="tab" aria-selected="false">
+                <button id="timer-tab-break" type="button" class="mode-tab" data-timer-mode="break" role="tab" aria-selected="false">
                   Short Break &middot; 5m
                 </button>
               </div>
+
+              <div class="timer-presets-row" role="group" aria-label="Duration presets">
+                <button type="button" class="preset-pill is-active" data-timer-preset="25-5">25 / 5m</button>
+                <button type="button" class="preset-pill" data-timer-preset="50-10">50 / 10m</button>
+                <button id="timer-custom-toggle" type="button" class="preset-pill" aria-expanded="false" aria-controls="timer-custom-panel">
+                  Custom
+                </button>
+              </div>
+
+              <form id="timer-custom-panel" class="timer-custom-panel" novalidate hidden>
+                <div class="custom-duration-grid">
+                  <div class="custom-duration-field">
+                    <label for="custom-focus-mins" class="field-label">Focus (min)</label>
+                    <input id="custom-focus-mins" type="number" min="1" max="120" step="1" value="25" required />
+                  </div>
+                  <div class="custom-duration-field">
+                    <label for="custom-break-mins" class="field-label">Break (min)</label>
+                    <input id="custom-break-mins" type="number" min="1" max="60" step="1" value="5" required />
+                  </div>
+                  <button id="apply-custom-timer-btn" class="btn btn-primary btn-sm custom-apply-btn" type="submit">Apply</button>
+                </div>
+                <p id="timer-custom-error" class="field-error" role="alert" hidden></p>
+              </form>
 
               <div class="timer-ring-wrapper">
                 <svg class="timer-ring-svg" viewBox="0 0 220 220" width="220" height="220" aria-hidden="true">

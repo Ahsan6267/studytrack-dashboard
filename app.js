@@ -13,6 +13,7 @@
     theme: 'studytrack_theme',
     initialized: 'studytrack_initialized_v1',
     sound: 'studytrack_timer_sound_v1',
+    timerPrefs: 'studytrack_timer_prefs_v1',
     bannerDismissed: 'studytrack_sample_banner_dismissed_v1'
   };
 
@@ -24,9 +25,9 @@
     'Communication Skills'
   ];
 
-  const TIMER_DURATIONS = {
-    focus: 25 * 60 * 1000,
-    break: 5 * 60 * 1000
+  const DEFAULT_TIMER_PREFS = {
+    focusMinutes: 25,
+    breakMinutes: 5
   };
 
   const PRIORITY_WEIGHT = { high: 3, medium: 2, low: 1 };
@@ -273,10 +274,14 @@
       sort: 'due-asc'
     },
     soundEnabled: true,
+    timerPrefs: {
+      focusMinutes: DEFAULT_TIMER_PREFS.focusMinutes,
+      breakMinutes: DEFAULT_TIMER_PREFS.breakMinutes
+    },
     timer: {
       mode: 'focus',
       status: 'idle', // idle | running | paused | completed
-      remainingMs: TIMER_DURATIONS.focus,
+      remainingMs: DEFAULT_TIMER_PREFS.focusMinutes * 60 * 1000,
       endTimestamp: null,
       intervalId: null
     },
@@ -340,6 +345,14 @@
     timerSoundBtn: document.getElementById('timer-sound-btn'),
     timerSoundLabel: document.getElementById('timer-sound-label'),
     timerModeTabs: document.querySelectorAll('.mode-tab[data-timer-mode]'),
+    timerTabFocus: document.getElementById('timer-tab-focus'),
+    timerTabBreak: document.getElementById('timer-tab-break'),
+    timerPresetBtns: document.querySelectorAll('[data-timer-preset]'),
+    timerCustomToggle: document.getElementById('timer-custom-toggle'),
+    timerCustomPanel: document.getElementById('timer-custom-panel'),
+    customFocusInput: document.getElementById('custom-focus-mins'),
+    customBreakInput: document.getElementById('custom-break-mins'),
+    timerCustomError: document.getElementById('timer-custom-error'),
     timerRingProgress: document.getElementById('timer-ring-progress'),
     timerStatusBadge: document.getElementById('timer-status-badge'),
     timerDisplay: document.getElementById('timer-display'),
@@ -432,6 +445,15 @@
 
     const savedSound = safeGetItem(STORAGE_KEYS.sound);
     state.soundEnabled = savedSound !== 'false';
+
+    const savedTimerPrefs = readJSON(STORAGE_KEYS.timerPrefs, null);
+    if (savedTimerPrefs && typeof savedTimerPrefs === 'object') {
+      const f = Number(savedTimerPrefs.focusMinutes);
+      const b = Number(savedTimerPrefs.breakMinutes);
+      state.timerPrefs.focusMinutes = Number.isInteger(f) && f >= 1 && f <= 120 ? f : DEFAULT_TIMER_PREFS.focusMinutes;
+      state.timerPrefs.breakMinutes = Number.isInteger(b) && b >= 1 && b <= 60 ? b : DEFAULT_TIMER_PREFS.breakMinutes;
+    }
+    state.timer.remainingMs = getModeDurationMs(state.timer.mode);
   }
 
   function sanitizeTasks(list) {
@@ -553,6 +575,14 @@
         setTimerMode(tab.dataset.timerMode);
       });
     });
+    dom.timerPresetBtns.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const parts = btn.dataset.timerPreset.split('-').map(Number);
+        applyTimerDurations(parts[0], parts[1], false);
+      });
+    });
+    dom.timerCustomToggle.addEventListener('click', toggleCustomTimerPanel);
+    dom.timerCustomPanel.addEventListener('submit', handleCustomTimerSubmit);
     dom.timerStartBtn.addEventListener('click', startTimer);
     dom.timerPauseBtn.addEventListener('click', pauseTimer);
     dom.timerResetBtn.addEventListener('click', resetTimer);
@@ -815,12 +845,15 @@
     dom.navPendingBadge.hidden = stats.pending === 0;
 
     const todayKey = toLocalDateInput(new Date());
-    const todaySessions = state.sessions.filter(function (s) {
+    const todaySessionsList = state.sessions.filter(function (s) {
       return toLocalDateInput(new Date(s.completedAt)) === todayKey;
-    }).length;
+    });
+    const todayMinutes = todaySessionsList.reduce(function (sum, s) {
+      return sum + (Number(s.durationMinutes) || 25);
+    }, 0);
 
-    dom.sidebarSessionsCount.textContent = String(todaySessions);
-    dom.sidebarFocusMins.textContent = String(todaySessions * 25);
+    dom.sidebarSessionsCount.textContent = String(todaySessionsList.length);
+    dom.sidebarFocusMins.textContent = String(todayMinutes);
   }
 
   function renderSampleControls() {
@@ -1263,12 +1296,85 @@
   }
 
   /* ---------- Pomodoro Study Timer (Tab-Reliable Wall-Clock Timing) ---------- */
+  function getModeDurationMs(mode) {
+    const mins = mode === 'break' ? state.timerPrefs.breakMinutes : state.timerPrefs.focusMinutes;
+    return mins * 60 * 1000;
+  }
+
+  function toggleCustomTimerPanel() {
+    const shouldOpen = dom.timerCustomPanel.hidden;
+    dom.timerCustomPanel.hidden = !shouldOpen;
+    dom.timerCustomToggle.setAttribute('aria-expanded', String(shouldOpen));
+    dom.timerCustomError.hidden = true;
+    dom.customFocusInput.classList.remove('is-invalid');
+    dom.customBreakInput.classList.remove('is-invalid');
+
+    if (shouldOpen) {
+      dom.customFocusInput.value = String(state.timerPrefs.focusMinutes);
+      dom.customBreakInput.value = String(state.timerPrefs.breakMinutes);
+      dom.customFocusInput.focus();
+    }
+  }
+
+  function handleCustomTimerSubmit(e) {
+    e.preventDefault();
+    dom.timerCustomError.hidden = true;
+    dom.customFocusInput.classList.remove('is-invalid');
+    dom.customBreakInput.classList.remove('is-invalid');
+
+    const focusVal = Number(dom.customFocusInput.value);
+    const breakVal = Number(dom.customBreakInput.value);
+
+    if (!Number.isInteger(focusVal) || focusVal < 1 || focusVal > 120) {
+      dom.timerCustomError.textContent = 'Focus duration must be a whole number between 1 and 120 minutes.';
+      dom.timerCustomError.hidden = false;
+      dom.customFocusInput.classList.add('is-invalid');
+      dom.customFocusInput.focus();
+      return;
+    }
+
+    if (!Number.isInteger(breakVal) || breakVal < 1 || breakVal > 60) {
+      dom.timerCustomError.textContent = 'Break duration must be a whole number between 1 and 60 minutes.';
+      dom.timerCustomError.hidden = false;
+      dom.customBreakInput.classList.add('is-invalid');
+      dom.customBreakInput.focus();
+      return;
+    }
+
+    applyTimerDurations(focusVal, breakVal, true);
+  }
+
+  function applyTimerDurations(focusMins, breakMins, closeCustomPanel) {
+    const wasActive = state.timer.status === 'running' || state.timer.status === 'paused';
+    stopTimerInterval();
+
+    state.timerPrefs.focusMinutes = focusMins;
+    state.timerPrefs.breakMinutes = breakMins;
+    safeSetItem(STORAGE_KEYS.timerPrefs, JSON.stringify(state.timerPrefs));
+
+    state.timer.status = 'idle';
+    state.timer.endTimestamp = null;
+    state.timer.remainingMs = getModeDurationMs(state.timer.mode);
+
+    if (closeCustomPanel) {
+      dom.timerCustomPanel.hidden = true;
+      dom.timerCustomToggle.setAttribute('aria-expanded', 'false');
+    }
+
+    renderTimerUI();
+    renderSessionsUI();
+    showToast(
+      (wasActive ? 'Timer updated & reset: ' : 'Timer set to ') + focusMins + 'm focus / ' + breakMins + 'm break.',
+      true
+    );
+  }
+
   function setTimerMode(mode) {
     if (mode !== 'focus' && mode !== 'break') return;
     stopTimerInterval();
     state.timer.mode = mode;
     state.timer.status = 'idle';
-    state.timer.remainingMs = TIMER_DURATIONS[mode];
+    state.timer.remainingMs = getModeDurationMs(mode);
     state.timer.endTimestamp = null;
 
     dom.timerModeTabs.forEach(function (tab) {
@@ -1283,7 +1389,7 @@
   function startTimer() {
     if (state.timer.status === 'running') return;
     if (state.timer.remainingMs <= 0) {
-      state.timer.remainingMs = TIMER_DURATIONS[state.timer.mode];
+      state.timer.remainingMs = getModeDurationMs(state.timer.mode);
     }
 
     state.timer.status = 'running';
@@ -1306,7 +1412,7 @@
   function resetTimer() {
     stopTimerInterval();
     state.timer.status = 'idle';
-    state.timer.remainingMs = TIMER_DURATIONS[state.timer.mode];
+    state.timer.remainingMs = getModeDurationMs(state.timer.mode);
     state.timer.endTimestamp = null;
     renderTimerUI();
   }
@@ -1347,20 +1453,22 @@
     if (state.timer.mode === 'focus') {
       const selectedOption = dom.timerTaskSelect.options[dom.timerTaskSelect.selectedIndex];
       const taskLabel = selectedOption && selectedOption.value ? selectedOption.textContent : 'General Study Session';
+      const loggedMinutes = state.timerPrefs.focusMinutes;
 
       state.sessions.unshift({
         id: createId('sess'),
         mode: 'focus',
-        durationMinutes: 25,
+        durationMinutes: loggedMinutes,
         label: taskLabel,
         completedAt: new Date().toISOString()
       });
       persistSessions();
       renderAll();
-      dom.timerLiveAnnounce.textContent = '25-minute focus session completed and logged.';
-      showToast('Focus session complete! Take a 5-minute break.', true);
+      dom.timerLiveAnnounce.textContent = loggedMinutes + '-minute focus session completed and logged.';
+      showToast('Focus session complete! Take a ' + state.timerPrefs.breakMinutes + '-minute break.', true);
     } else {
-      dom.timerLiveAnnounce.textContent = '5-minute break finished. Ready for your next focus session.';
+      dom.timerLiveAnnounce.textContent =
+        state.timerPrefs.breakMinutes + '-minute break finished. Ready for your next focus session.';
       showToast('Break finished! Ready to focus again.', true);
     }
 
@@ -1369,10 +1477,24 @@
 
   function renderTimerUI() {
     const mode = state.timer.mode;
-    const totalMs = TIMER_DURATIONS[mode];
+    const totalMs = getModeDurationMs(mode);
+    const focusMins = state.timerPrefs.focusMinutes;
+    const breakMins = state.timerPrefs.breakMinutes;
     const progress = totalMs > 0 ? Math.max(0, Math.min(1, state.timer.remainingMs / totalMs)) : 0;
     const offset = RING_CIRCUMFERENCE * (1 - progress);
     const clockText = formatClock(state.timer.remainingMs);
+
+    dom.timerTabFocus.textContent = 'Focus \u00B7 ' + focusMins + 'm';
+    dom.timerTabBreak.textContent = 'Short Break \u00B7 ' + breakMins + 'm';
+
+    const activePresetKey = focusMins + '-' + breakMins;
+    let matchesKnownPreset = false;
+    dom.timerPresetBtns.forEach(function (btn) {
+      const isMatch = btn.dataset.timerPreset === activePresetKey;
+      if (isMatch) matchesKnownPreset = true;
+      btn.classList.toggle('is-active', isMatch);
+    });
+    dom.timerCustomToggle.classList.toggle('is-active', !matchesKnownPreset || !dom.timerCustomPanel.hidden);
 
     dom.timerDisplay.textContent = clockText;
     dom.timerRingProgress.style.strokeDasharray = RING_CIRCUMFERENCE.toFixed(3);
@@ -1386,7 +1508,8 @@
       completed: 'Completed'
     };
     dom.timerStatusBadge.textContent = statusLabels[state.timer.status] || 'Ready';
-    dom.timerModeCaption.textContent = mode === 'focus' ? '25 min focus block' : '5 min short break';
+    dom.timerModeCaption.textContent =
+      mode === 'focus' ? focusMins + ' min focus block' : breakMins + ' min short break';
 
     const isRunning = state.timer.status === 'running';
     dom.timerStartBtn.disabled = isRunning;
@@ -1429,7 +1552,7 @@
     if (!totalCount) {
       dom.sessionHistoryList.innerHTML = buildEmptyStateHTML(
         'No completed sessions yet',
-        'Finish a 25-minute focus block to log your first study session.',
+        'Finish a ' + state.timerPrefs.focusMinutes + '-minute focus block to log your first study session.',
         ''
       );
       return;

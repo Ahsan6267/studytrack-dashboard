@@ -29,7 +29,7 @@ Designed for students across any course or major, the dashboard runs completely 
   - Inline form validation and clear empty states
 
 - **Tab-Reliable Pomodoro Study Timer**
-  - **25-minute Focus** and **5-minute Short Break** modes
+  - **25 / 5m** and **50 / 10m** quick duration presets plus **Custom** focus (`1–120m`) and break (`1–60m`) durations saved in `localStorage`
   - **Start / Resume**, **Pause**, and **Reset** controls with circular SVG progress ring
   - Wall-clock timestamp calculation (`Date.now()`) paired with `visibilitychange` sync so timing remains accurate even when switching browser tabs
   - Optional task target linking, subtle Web Audio completion chime (mutable), and persistent completed session history
@@ -137,7 +137,7 @@ Because StudyTrack uses pure HTML, CSS, and JavaScript with relative asset paths
 
 ## Future Improvements
 
-- Custom duration presets for Pomodoro focus and break intervals
 - JSON export and import so students can back up or transfer tasks across devices
 - Weekly calendar timeline view for upcoming assignment deadlines
 - Keyboard shortcut helper modal (`?`) for power users
+- Long break interval option after completing 4 focus cycles
