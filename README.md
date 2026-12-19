@@ -1,7 +1,9 @@
 # StudyTrack — Student Productivity Dashboard
 
-> **Suggested GitHub Repository Name:** `studytrack-dashboard`  
-> **Suggested GitHub Description:** Modern student productivity dashboard with task management, a tab-reliable Pomodoro study timer, SVG data visualizations, and light/dark themes built with HTML5, CSS3, and Vanilla JavaScript.
+> **Live Demo (Cloudflare Workers):** https://studytrack-dashboard.ahsan-arcade.workers.dev  
+> **GitHub Pages:** https://ahsan6267.github.io/studytrack-dashboard/  
+> **Repository:** https://github.com/Ahsan6267/studytrack-dashboard  
+> **Description:** Modern student productivity dashboard with task management, a tab-reliable Pomodoro study timer, SVG data visualizations, and light/dark themes built with HTML5, CSS3, and Vanilla JavaScript.
 
 ---
 

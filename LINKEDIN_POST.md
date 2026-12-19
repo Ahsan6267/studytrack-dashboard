@@ -16,8 +16,9 @@ Starting college comes with juggling lectures, labs, assignments, and exams acro
 - **Skills Demonstrated:** Responsive UI/UX design, state-driven DOM updates, custom data visualization, accessible modals & keyboard navigation, client-side validation, and cross-device testing.
 
 You can explore the live app and source code here:
-- **Live Demo:** [Live Demo Link]
-- **GitHub Repository:** [GitHub Repository Link]
+- **Live Demo (Cloudflare):** https://studytrack-dashboard.ahsan-arcade.workers.dev
+- **GitHub Pages Mirror:** https://ahsan6267.github.io/studytrack-dashboard/
+- **GitHub Repository:** https://github.com/Ahsan6267/studytrack-dashboard
 
 I would love feedback from fellow students, developers, and engineers on the UI or ideas for the next iteration!
 
